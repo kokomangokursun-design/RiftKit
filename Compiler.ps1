@@ -7,7 +7,7 @@ $src = Join-Path $PSScriptRoot 'src'
 $dist = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $exe = Join-Path $dist 'RiftKit-V4.exe'
-$zip = Join-Path $dist 'RiftKit-v4.0.0-windows-x64.zip'
+$zip = Join-Path $dist 'RiftKit-v4.1.0-windows-x64.zip'
 $guide = Join-Path $PSScriptRoot 'docs\Guide.txt'
 $sdk = dotnet --list-sdks | Where-Object { $_ -match '^(8|9|1[0-9])\.' } | Select-Object -Last 1
 if ($sdk -notmatch '^(\S+) \[(.+)\]') { throw 'SDK .NET 8 ou ultérieur requis.' }
@@ -40,4 +40,4 @@ $digests = foreach ($path in @($exe,$zip)) {
     $hash + '  ' + [IO.Path]::GetFileName($path)
 }
 $digests | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding ASCII
-Write-Host 'RiftKit 4.0.0 : compilation et vérification réussies.'
+Write-Host 'RiftKit 4.1.0 : compilation et vérification réussies.'

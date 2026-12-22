@@ -1,5 +1,14 @@
 # Historique des versions
 
+### RiftKit 4.1.0 · Windows x64
+
+- Nouveau mode « Sol stable » : DirectX 12 + Nanite, pour garder le terrain visible avec le biais LOD du pilote.
+- Alerte quand le mode Performance est combiné au biais LOD NVIDIA (sols invisibles en Battle Royale).
+- Le diagnostic affiche le rendu réel : Performance, DirectX 12 ou DirectX 12 + Nanite.
+- NVIDIA : « LOD automatique (SGSSAA) » est désactivé avec le biais Potato, sinon le pilote peut remplacer le biais manuel.
+- NVIDIA : « Restaurer l’origine » reprend les vraies valeurs d’avant RiftKit, y compris celles sauvegardées par la V2.
+- AMD : choix entre « Rendu Performance » et « Sol stable », sans aucun biais LOD forcé.
+
 ### RiftKit 4.0.0 · Windows x64
 
 - Nouvelle interface claire et minimale : cartes blanches, accents bleus, police Inter (licence OFL incluse).
