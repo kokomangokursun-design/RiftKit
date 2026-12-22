@@ -81,10 +81,12 @@ namespace RiftKit {
                     } catch (Exception) { }
                 }
                 try { ImportRestorePoints(); } catch (Exception) { }
+                try { TextureProfile.MigrateOrigin(); } catch (Exception) { }
                 return result;
             }
             var settings = Storage.Parse<Options>(Location);
             if (!settings.Valid()) throw new InvalidDataException("Préférences non reconnues.");
+            try { TextureProfile.MigrateOrigin(); } catch (Exception) { }
             return settings;
         }
         // Reprend les points de retour de la V3 pour pouvoir revenir aux réglages d’origine depuis la V4.
@@ -174,13 +176,15 @@ namespace RiftKit {
         internal static readonly string[] Modes = { "Minimal", "Modéré", "FPS Max" };
         internal static readonly int[] Rates = { 0, 60, 120, 144, 165, 180, 240, 360 };
         public int Level = 1, Rate = -1;
-        public bool Windowed, Counter = true, Performance;
+        public bool Windowed, Counter = true, Performance, StableGround;
         public Dictionary<string, string> Values() {
             var pairs = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             pairs["bUseVSync"] = pairs["bMotionBlur"] = pairs["bShowGrass"] = "False";
-            pairs["bUseNanite"] = pairs["bRayTracing"] = "False";
+            pairs["bRayTracing"] = "False";
+            pairs["bUseNanite"] = StableGround ? "True" : "False";
             pairs["sg.TextureQuality"] = "0";
-            if (Performance) pairs["PreferredFeatureLevel"]="es31";
+            if (StableGround) pairs["PreferredFeatureLevel"] = "sm6";
+            else if (Performance) pairs["PreferredFeatureLevel"] = "es31";
             pairs["bShowFPS"] = Counter.ToString();
             if (Level == 2) pairs["FortAntiAliasingMethod"] = "Disabled";
             if (Windowed) pairs["FullscreenMode"] = pairs["LastConfirmedFullscreenMode"] = "1";

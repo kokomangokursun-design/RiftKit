@@ -26,6 +26,39 @@ namespace RiftKit {
                 return level == null ? "—" : level.Equals("es31", StringComparison.OrdinalIgnoreCase) ? "Performance" : "DirectX 12";
             }
         }
+        bool PerformanceRenderer => string.Equals(config?.Value("PreferredFeatureLevel"), "es31", StringComparison.OrdinalIgnoreCase);
+        bool NaniteOn => string.Equals(config?.Value("bUseNanite"), "True", StringComparison.OrdinalIgnoreCase);
+        bool StableActive => !PerformanceRenderer && config?.Value("PreferredFeatureLevel") != null && NaniteOn;
+        bool DriverLodActive => driver != null && driver.Custom[0] && driver.Value[0] != 0;
+        bool GroundRisk => DriverLodActive && PerformanceRenderer;
+        string RendererLabel => config?.Value("PreferredFeatureLevel") == null ? "—" : PerformanceRenderer ? "Performance" : NaniteOn ? "DX12 + Nanite" : "DirectX 12";
+        // Correctif sol invisible : DirectX 12 + Nanite garde la géométrie du terrain avec le biais LOD du pilote.
+        void ApplyStableGround() {
+            if (GameWindow.Running()) {
+                Inform("Ferme complètement Fortnite et réessaie. Rien n’a été modifié.");
+                return;
+            }
+            RefreshData();
+            if (config == null || backupError != null) {
+                Inform(videoError ?? backupError);
+                return;
+            }
+            var stable = new Potato { Level = 2, StableGround = true, Counter = potato.Counter, Rate = potato.Rate };
+            var changes = config.Plan(stable.Values());
+            if (changes.Length > 0) {
+                if (!Ask("Activer « Sol stable » ?\n\nFortnite passe en DirectX 12 avec Nanite activé : le terrain reste affiché avec les textures potato du pilote. Les autres options restent au minimum.\n\n" + Detail(changes) +
+                    "\n\nDirectX 12 + Nanite peut coûter des FPS par rapport au mode Performance. Les anciennes valeurs sont sauvegardées dans l’onglet Sauvegardes.")) return;
+                config.Commit(changes, "Sol stable  •  DX12 + Nanite");
+                RefreshData();
+            }
+            bool replay = driver != null && driver.Custom[5] && driver.Value[5] == 8;
+            if (driver != null && prefs.LOD > 0 && (!replay || !DriverLodActive)) {
+                prefs.Compat = true;
+                Change();
+                DriverApply(false, false, true);
+            }
+            Toast("Sol stable enregistré. Relance Fortnite pour tester.");
+        }
         static string Detail(IEnumerable<Change> plan) {
             return string.Join("\n", plan.Select(c => c.Key + " :   " + c.Before + "   →   " + c.After));
         }
@@ -57,7 +90,7 @@ namespace RiftKit {
             RefreshData();
             Toast(undo ? "Dernière modification annulée." : "Profil enregistré. Lance Fortnite pour le tester.");
         }
-        void DriverApply(bool restore = false, bool ground = false) {
+        void DriverApply(bool restore = false, bool ground = false, bool fromStable = false) {
             if (GameWindow.Running()) {
                 Inform("Ferme Fortnite pour régler le profil NVIDIA.");
                 return;
@@ -71,8 +104,14 @@ namespace RiftKit {
                 Inform(nvidiaError);
                 return;
             }
+            if (!restore && !ground && !fromStable && prefs.LOD > 0 && PerformanceRenderer) {
+                if (Ask("Fortnite est en mode Performance : avec un biais LOD du pilote, le sol peut disparaître en Battle Royale.\n\nActiver plutôt « Sol stable » (DirectX 12 + Nanite) ?")) {
+                    ApplyStableGround();
+                    return;
+                }
+            }
             var before = driver;
-            var initial = File.Exists(TextureProfile.BackupFile) ? TextureProfile.LoadBackup() : before;
+            var initial = File.Exists(TextureProfile.BackupFile) ? TextureProfile.LoadBackup(before) : before;
             var target = restore ? initial : TextureProfile.Plan(ground ? 0 : prefs.LOD, ground || prefs.Smooth, prefs.Compat, initial);
             if (before.Matches(target) && !restore) {
                 Toast("Ce profil est déjà appliqué sur le pilote.");
@@ -184,14 +223,29 @@ namespace RiftKit {
             Txt("Le LOD affecte aussi les textures du terrain.", 280, 572, 472, 22, 12.5f, 500, Soft);
             Card(792, 268, 324, 350, 22);
             Txt("Profil Fortnite", 816, 284, 276, 28, 18, 700, Ink);
-            Row("LOD actuel", driver?.Bias ?? "—", 816, 322, 276, Blue);
-            Row("Filtrage actuel", driver == null ? "—" : driver.Value[1] == 20 ? "Perf. max" : driver.Value[1] == 10 ? "Performance" : driver.Value[1] == 0 ? "Qualité" : "Qualité +", 816, 350, 276);
-            Rule(816, 386, 276);
-            Txt(inGame ? "Ferme Fortnite avant d’appliquer." : driver == null ? "Clique pour voir le diagnostic." : "Sauvegarde automatique avant modification.", 816, 398, 276, 22, 12.5f, 500, inGame ? Red : Grey);
-            Primary(driver == null ? "Diagnostic NVIDIA" : "Vérifier et appliquer", 816, 434, 276, 46, () => DriverApply(), "arrow");
-            Secondary("Sols nets  ·  LOD 0", 816, 490, 276, 42, () => DriverApply(false, true));
-            Secondary("Restaurer l’origine", 816, 542, 276, 42, () => DriverApply(true));
-            HintCard(634, "Textures du jeu  ·  AMD et NVIDIA", "Mode Performance et textures basses, sans toucher à la résolution 3D.", NativeTextures, "Vérifier");
+            Row("LOD actuel", driver?.Bias ?? "—", 816, 316, 276, Blue);
+            Row("Filtrage actuel", driver == null ? "—" : driver.Value[1] == 20 ? "Perf. max" : driver.Value[1] == 10 ? "Performance" : driver.Value[1] == 0 ? "Qualité" : "Qualité +", 816, 342, 276);
+            Row("Rendu du jeu", RendererLabel, 816, 368, 276, GroundRisk ? Red : StableActive ? Green : Ink);
+            Rule(816, 402, 276);
+            Txt(inGame ? "Ferme Fortnite avant d’appliquer." : driver == null ? "Clique pour voir le diagnostic." : "Sauvegarde automatique avant modification.", 816, 410, 276, 22, 12.5f, 500, inGame ? Red : Grey);
+            Primary(driver == null ? "Diagnostic NVIDIA" : "Vérifier et appliquer", 816, 440, 276, 46, () => DriverApply(), "arrow");
+            Secondary("Sols nets  ·  LOD 0", 816, 494, 276, 42, () => DriverApply(false, true));
+            Secondary("Restaurer l’origine", 816, 544, 276, 42, () => DriverApply(true));
+            GroundBanner();
+        }
+        void GroundBanner() {
+            const float y = 634;
+            bool risk = GroundRisk, stable = StableActive;
+            Card(256, y, 860, 76, 20, risk ? Ui.Rgb(0xFFF2F4) : Color.FromArgb(235, 255, 255, 255));
+            Dot(296, y + 38, 18, risk ? Ui.Rgb(0xFFDDE3) : stable ? Ui.Rgb(0xDDF6E4) : Ui.BlueSoft);
+            IconAt(risk ? "info" : stable ? "check" : "shield", 285, y + 27, 22, risk ? Red : stable ? Green : Blue, 2.1f);
+            Txt(risk ? "Sol invisible : mode Performance + biais LOD du pilote" : stable ? "Sol stable actif  ·  DirectX 12 + Nanite" : "Sol stable  ·  DirectX 12 + Nanite",
+                328, y + 15, 570, 24, 14.5f, 600, risk ? Red : Ink);
+            Txt(risk ? "Le terrain peut disparaître en Battle Royale. Active Sol stable ou reviens à LOD 0." :
+                stable ? "Le sol reste affiché avec les textures potato du pilote." : "Garde le sol visible avec les textures potato. Peut coûter des FPS.",
+                328, y + 39, 570, 22, 13, 500, Grey);
+            if (stable) Secondary("Sauvegardes", 920, y + 18, 176, 40, () => Go(5), "arrow");
+            else Primary("Activer Sol stable", 908, y + 16, 188, 44, ApplyStableGround, "arrow");
         }
         void VideoPanel() {
             string[] notes = { "Textures basses et ombres", "Effets et végétation réduits", "Distance d’affichage réduite" };
@@ -212,7 +266,8 @@ namespace RiftKit {
             }
             Rule(280, 380, 472);
             Txt("Mode Performance", 280, 392, 380, 24, 14.5f, 600, Ink);
-            Txt("Rendu Performance de Fortnite, plus léger que DirectX 12.", 280, 416, 410, 20, 12.5f, 500, Grey);
+            bool perfRisk = potato.Performance && DriverLodActive;
+            Txt(perfRisk ? "Avec le biais LOD du pilote, le sol peut disparaître." : "Rendu Performance de Fortnite, plus léger que DirectX 12.", 280, 416, 410, 20, 12.5f, 500, perfRisk ? Red : Grey);
             Toggle(706, 398, potato.Performance, () => potato.Performance = !potato.Performance, 420, false, "perf");
             Rule(280, 452, 472);
             Txt("Compteur de FPS en jeu", 280, 464, 380, 24, 14.5f, 600, Ink);
@@ -226,7 +281,7 @@ namespace RiftKit {
             Txt("Réglages lus", 816, 264, 276, 28, 18, 700, Ink);
             Row("Textures", config?.Value("sg.TextureQuality") == "0" ? "Basses" : config?.Value("sg.TextureQuality") ?? "—", 816, 302, 276);
             Row("Limite de FPS", CurrentRate, 816, 330, 276);
-            Row("Mode de rendu", RenderMode, 816, 358, 276);
+            Row("Mode de rendu", RendererLabel, 816, 358, 276, GroundRisk ? Red : Ink);
             Rule(816, 394, 276);
             Txt("V-Sync et flou désactivés.", 816, 406, 276, 20, 12.5f, 500, Grey);
             Txt("Seuls les champs existants changent.", 816, 428, 276, 20, 12.5f, 500, Grey);
@@ -284,7 +339,7 @@ namespace RiftKit {
             Toggle(1046, 228, prefs.Hotkeys, () => { prefs.Hotkeys = !prefs.Hotkeys; Change(); }, 760, false, "hotkeys");
             Card(256, 308, 860, 310, 22);
             g.DrawImage(logo, 280, 330, 44, 44);
-            Txt("RiftKit  4.0", 338, 330, 400, 26, 20, 700, Ink);
+            Txt("RiftKit  4.1", 338, 330, 400, 26, 20, 700, Ink);
             Txt("Viseurs, Potato Graphics, couleurs et réseau pour Fortnite.", 338, 356, 600, 20, 13, 500, Grey);
             Rule(280, 394, 812);
             Txt("Application indépendante, non affiliée à Epic Games. Aucun démarrage automatique.", 280, 410, 812, 22, 13, 500, Grey);

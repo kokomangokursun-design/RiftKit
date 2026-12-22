@@ -7,8 +7,9 @@ using System.Windows.Forms;
 namespace RiftKit {
     // Only the graphics indicators below are kept in memory. Logs are never copied or transmitted.
     sealed class LastSession {
-        public string Api, Quality, Bias, Anisotropy, DeviceMode, When;
-        public string Mode => DeviceMode=="ES31" ? "Performance" : DeviceMode ?? "Non identifié";
+        public string Api, Quality, Bias, Anisotropy, DeviceMode, When, Nanite;
+        public string Mode => DeviceMode == "ES31" ? "Performance" : DeviceMode == null ? "Non identifié" : "DirectX 12" + (Nanite == "1" ? " + Nanite" : "");
+        static readonly Regex SubMode = new Regex(@"Applied SubMode settings - Nanite (\d)", RegexOptions.IgnoreCase);
         public string Summary => (Api ?? "API inconnue")+"   /   "+Mode;
         static readonly Regex Renderer=new Regex(@"Using Default RHI:\s*(D3D1[12]|Vulkan)",RegexOptions.IgnoreCase);
         static readonly Regex Profile=new Regex(@"WindowsClient_(ES31|SM[56])_D3D1[12]RHI",RegexOptions.IgnoreCase);
@@ -19,6 +20,10 @@ namespace RiftKit {
             if (line.Contains("Using Default RHI:")) {
                 var m=Renderer.Match(line);
                 if (m.Success) Api=m.Groups[1].Value.ToUpperInvariant().Replace("D3D","DX");
+            }
+            if (line.Contains("Applied SubMode settings")) {
+                var sub = SubMode.Match(line);
+                if (sub.Success) Nanite = sub.Groups[1].Value;
             }
             if (line.Contains("WindowsClient_")) {
                 var m=Profile.Match(line);
@@ -95,8 +100,9 @@ namespace RiftKit {
                     "Vérifie les valeurs chargées dans Diagnostic après une partie. Le biais de streaming ne force pas le rendu de toutes les surfaces.");
                 return;
             }
+            string warning = DriverLodActive ? "\n\nAttention : le biais LOD du pilote NVIDIA est actif. En mode Performance, le sol peut disparaître en Battle Royale. Utilise plutôt « Sol stable » ou « Sols nets »." : "";
             if (!Ask("Activer le profil Performance + textures basses dans Fortnite ?\n\n"+Detail(changes)+
-                "\n\nLes anciennes valeurs seront sauvegardées. Aucun changement de résolution 3D. Relance ensuite Fortnite et contrôle le diagnostic.")) return;
+                "\n\nLes anciennes valeurs seront sauvegardées. Aucun changement de résolution 3D. Relance ensuite Fortnite et contrôle le diagnostic."+warning)) return;
             config.Commit(changes,"Textures • AMD et NVIDIA");
             RefreshData();
             Toast("Profil vidéo enregistré. Contrôle-le après relance du jeu.");
@@ -125,21 +131,31 @@ namespace RiftKit {
             HintCard(634, "Données locales uniquement", "Seuls les indicateurs graphiques sont lus. Aucun envoi du journal ni capture d’écran.");
         }
         void SharedPanel() {
-            Card(256, 148, 860, 200, 22);
-            Dot(304, 196, 24, Ui.BlueSoft);
-            IconAt("bolt", 292, 184, 24, Blue, 2f);
-            Txt("Rendu Performance", 342, 166, 600, 32, 22, 700, Ink);
-            Txt("Profil commun aux cartes AMD et NVIDIA", 342, 198, 600, 22, 13.5f, 700, Green);
-            Txt("Textures, effets, ombres et végétation au minimum. La résolution 3D reste inchangée.", 280, 236, 812, 22, 13.5f, 500, Grey);
-            Primary("Vérifier et appliquer", 280, 280, 240, 46, NativeTextures, "arrow");
-            Card(256, 364, 860, 254, 22);
-            Txt("État de la configuration", 280, 380, 600, 28, 18, 700, Ink);
-            Row("Qualité des textures", config?.Value("sg.TextureQuality") == "0" ? "Basse" : "À vérifier", 280, 420, 812);
-            Row("Mode Performance demandé", config?.Value("PreferredFeatureLevel") == "es31" ? "Oui" : "À vérifier en jeu", 280, 452, 812);
-            Rule(280, 494, 812);
-            Txt("Dernier lancement : " + lastGame.Summary, 280, 512, 600, 28, 13.5f, 700, Blue);
-            Secondary("Diagnostic", 900, 504, 196, 44, () => { Scan(); diagnosticTab = true; }, "right");
-            HintCard(634, "Ce profil ne force pas de biais LOD AMD.", "Le réglage LOD Bias (DX) de NVIDIA n’est pas transposable à Radeon.");
+            // AMD : aucun biais LOD n'est forcé par le pilote. Deux profils du jeu au choix.
+            Card(256, 148, 422, 226, 22);
+            Dot(300, 194, 22, Ui.BlueSoft);
+            IconAt("bolt", 289, 183, 22, Blue, 2f);
+            Txt("Rendu Performance", 334, 170, 330, 28, 19, 700, Ink);
+            Txt("Le plus de FPS", 334, 198, 330, 20, 13, 700, Blue);
+            Txt("Textures, effets et ombres au minimum, sans biais du pilote : le sol reste visible.", 280, 236, 374, 44, 13, 500, Grey, 0, true);
+            Primary("Appliquer", 280, 306, 160, 44, NativeTextures, "arrow");
+            Card(694, 148, 422, 226, 22);
+            Dot(738, 194, 22, Ui.Rgb(0xDDF6E4));
+            IconAt("shield", 727, 183, 22, Green, 2f);
+            Txt("Sol stable", 772, 170, 330, 28, 19, 700, Ink);
+            Txt("DirectX 12 + Nanite", 772, 198, 330, 20, 13, 700, Green);
+            Txt("Si le terrain disparaît quand même, ce mode garde le sol affiché. Peut coûter des FPS.", 718, 236, 374, 44, 13, 500, Grey, 0, true);
+            if (StableActive) Secondary("Actif", 718, 306, 160, 44, () => Go(5), "check");
+            else Primary("Activer", 718, 306, 160, 44, ApplyStableGround, "arrow");
+            Card(256, 390, 860, 228, 22);
+            Txt("État de la configuration", 280, 406, 600, 28, 18, 700, Ink);
+            Row("Qualité des textures", config?.Value("sg.TextureQuality") == "0" ? "Basse" : "À vérifier", 280, 444, 812);
+            Row("Rendu du jeu", RendererLabel, 280, 472, 812, StableActive ? Green : Ink);
+            Row("Biais LOD du pilote", "Aucun  ·  AMD", 280, 500, 812);
+            Rule(280, 536, 812);
+            Txt("Dernier lancement : " + lastGame.Summary, 280, 552, 600, 28, 13.5f, 700, Blue);
+            Secondary("Diagnostic", 900, 544, 196, 44, () => { Scan(); diagnosticTab = true; }, "right");
+            HintCard(634, "Sur AMD, RiftKit ne force aucun biais LOD.", "Les cartes Radeon n’ont pas d’équivalent DX12 au LOD Bias NVIDIA : seules les options du jeu changent.");
         }
     }
 }

@@ -48,8 +48,8 @@ namespace RiftKit {
 
     // The set of settings is fixed; a restore document can never supply its own profile or setting ID.
     sealed class TextureProfile : IDisposable {
-        public static readonly uint[] Keys = { 0x00738E8F,0x00CE2691,0x00E73211,0x0084CD70,0x002ECAF2,0x10D48A85,0x0019BB68 };
-        public static readonly string[] Labels = { "Biais LOD DirectX", "Qualité de filtrage", "Optimisation des échantillons", "Optimisation anisotrope", "Optimisation trilinéaire", "Anticrénelage de transparence", "LOD négatif" };
+        public static readonly uint[] Keys = { 0x00738E8F,0x00CE2691,0x00E73211,0x0084CD70,0x002ECAF2,0x10D48A85,0x0019BB68,0x00638E8F };
+        public static readonly string[] Labels = { "Biais LOD DirectX", "Qualité de filtrage", "Optimisation des échantillons", "Optimisation anisotrope", "Optimisation trilinéaire", "Anticrénelage de transparence", "LOD négatif", "LOD automatique (SGSSAA)" };
         public static readonly string[] Modes = { "Minimal", "Modéré", "FPS Max" };
         public static string BackupFile => Path.Combine(Options.Folder,"Fortnite-NVIDIA.xml");
         public static string Format(int eighths) => (eighths / 8.0).ToString("+0.###;-0.###;0",CultureInfo.GetCultureInfo("fr-FR"));
@@ -115,15 +115,21 @@ namespace RiftKit {
                 plan.Custom[5]=true;
                 plan.Custom[6]=true;
             }
+            if (amount>0) {
+                // Driver Controlled LOD Bias désactivé : sinon le pilote remplace le biais manuel quand Replay All est actif.
+                plan.Value[7]=0;
+                plan.Custom[7]=true;
+            }
             return plan;
         }
         public static string Details(DriverState current,DriverState next) {
             string Show(DriverState a,int i) {
-                if (!a.Custom[i] && a==next) return "hérité";
+                if (!a.Custom[i]) return "hérité";
                 uint v=a.Value[i];
                 if (i==0) return a.Bias;
                 if (i==5) return v==8 ? "Replay All" : v==0 ? "désactivé" : "0x"+v.ToString("X8");
                 if (i==6) return v==0 ? "autorisé" : "limité";
+                if (i==7) return v==0 ? "désactivé" : "activé";
                 if (i==1) return v==20 ? "hautes performances" : v==10 ? "performances" : v==0 ? "qualité" : "haute qualité";
                 return v==0 ? "non" : "oui";
             }
@@ -135,12 +141,40 @@ namespace RiftKit {
             return (!state.Custom[0] || (lod>=-128 && lod<=128)) &&
                 (!state.Custom[1] || new uint[] { 0xfffffff6,0,10,20 }.Contains(state.Value[1])) &&
                 Enumerable.Range(2,3).All(i => !state.Custom[i] || state.Value[i]<=1) &&
-                (!state.Custom[5] || state.Value[5]<=0x7f) && (!state.Custom[6] || state.Value[6]<=1);
+                (!state.Custom[5] || state.Value[5]<=0x7f) && (!state.Custom[6] || state.Value[6]<=1) && (!state.Custom[7] || state.Value[7]<=1);
         }
-        public static DriverState LoadBackup() {
+        // Les sauvegardes plus anciennes ont moins de réglages : ceux que RiftKit n’avait jamais touchés reprennent l’état actuel.
+        public static DriverState LoadBackup(DriverState current=null,bool persist=false) {
             var data=Storage.Parse<DriverState>(BackupFile);
+            bool upgraded=false;
+            if (data?.Value!=null && data.Custom!=null && data.Value.Length==data.Custom.Length && data.Value.Length<Keys.Length && current!=null && current.Valid) {
+                var full=current.Copy();
+                for (int i=0;i<data.Value.Length;i++) {
+                    full.Value[i]=data.Value[i];
+                    full.Custom[i]=data.Custom[i];
+                }
+                data=full;
+                upgraded=true;
+            }
             if (!Allowed(data)) throw new InvalidDataException("Sauvegarde NVIDIA non reconnue.");
+            if (upgraded && persist) Storage.Commit(BackupFile,Storage.Encode(data));
             return data;
+        }
+        // La V3 a sauvegardé le pilote après les changements de la V2 : on reprend les valeurs d’origine de la V2.
+        public static void MigrateOrigin() {
+            var older=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Donnees-V2","Fortnite-NVIDIA.xml");
+            var marker=Path.Combine(Options.Folder,"Origine-V2.ok");
+            if (!File.Exists(older) || !File.Exists(BackupFile) || File.Exists(marker)) return;
+            var first=Storage.Parse<DriverState>(older);
+            var saved=Storage.Parse<DriverState>(BackupFile);
+            if (first?.Value==null || first.Custom==null || first.Value.Length!=5 || first.Custom.Length!=5) return;
+            if (saved?.Value==null || saved.Custom==null || saved.Value.Length<5 || saved.Custom.Length!=saved.Value.Length) return;
+            for (int i=0;i<5;i++) {
+                saved.Value[i]=first.Value[i];
+                saved.Custom[i]=first.Custom[i];
+            }
+            Storage.Commit(BackupFile,Storage.Encode(saved));
+            File.WriteAllText(marker,DateTime.Now.ToString("s"));
         }
         public static void Apply(DriverState seen,DriverState target,bool restore) {
             if (GameWindow.Running()) throw new IOException("Ferme Fortnite et réessaie.");
@@ -151,8 +185,9 @@ namespace RiftKit {
                 if (!restore && !File.Exists(BackupFile)) {
                     Directory.CreateDirectory(Options.Folder);
                     Storage.Commit(BackupFile,Storage.Encode(latest));
+                    MigrateOrigin();
                 }
-                var original=LoadBackup();
+                var original=LoadBackup(latest,!restore);
                 if (restore && !original.Matches(target)) throw new IOException("La sauvegarde a changé.");
                 for (int i=0;i<Keys.Length;i++) {
                     if (!target.Custom[i]) {
