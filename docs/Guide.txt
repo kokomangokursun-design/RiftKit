@@ -1,4 +1,9 @@
-﻿RIFTKIT V4 | FORTNITE PC — WINDOWS 64 BITS, .NET FRAMEWORK 4.8
+﻿RIFTKIT V4.1 | FORTNITE PC — WINDOWS 64 BITS, .NET FRAMEWORK 4.8
+
+SOL INVISIBLE (V4.1)
+En mode Performance, le biais LOD du pilote NVIDIA peut faire disparaître le sol en Battle Royale. Le mode « Sol stable » passe Fortnite en DirectX 12 avec Nanite activé : d’après les guides Potato, le terrain reste alors affiché avec les textures potato. DirectX 12 + Nanite peut coûter des FPS. Pour revenir en arrière, ouvre Sauvegardes et annule « Sol stable », ou utilise « Sols nets » pour retirer le biais du pilote.
+NVIDIA : avec un biais Potato, RiftKit désactive aussi « LOD automatique (SGSSAA) », sinon le pilote peut remplacer le biais manuel quand Replay All est actif. « Restaurer l’origine » reprend les valeurs d’avant RiftKit, y compris celles enregistrées par la V2.
+AMD : les cartes Radeon n’ont pas de biais LOD DirectX 12 dans le pilote. RiftKit n’en force aucun : la page AMD propose « Rendu Performance » (le plus de FPS) ou « Sol stable » (DirectX 12 + Nanite) si le terrain disparaît malgré tout.
 
 NOUVEAU DANS LA V4
 Interface entièrement redessinée : thème clair et minimal, cartes blanches, accents bleus, police Inter et animations fluides (menu, onglets, interrupteurs, curseurs, transitions de pages). Les animations ne tournent que pendant les interactions. Les fonctions de la V3 sont conservées. L’onglet Vidéo et FPS ajoute un interrupteur Mode Performance. Les couleurs prédéfinies n’utilisent plus d’orange.
