@@ -12,7 +12,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("RiftKit")]
 [assembly: AssemblyDescription("Studio de viseurs et profils vidéo pour Fortnite sur Windows")]
 [assembly: AssemblyProduct("RiftKit")]
-[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyVersion("4.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace RiftKit {
@@ -21,6 +21,7 @@ namespace RiftKit {
             videoTab = tab==7;
             diagnosticTab = tab==8;
             page = tab>=7 ? 2 : tab;
+            motion.Instant = true;
             if (page==2) lastGame=LastSession.Read();
             using var view = new Bitmap(W,H);
             using (var graphics = Graphics.FromImage(view)) PaintView(graphics);
@@ -135,7 +136,7 @@ namespace RiftKit {
                     }
                     return 0;
                 }
-                using var single=new Mutex(true,@"Local\RiftKit-Fortnite-3",out var first);
+                using var single=new Mutex(true,@"Local\RiftKit-Fortnite-4",out var first);
                 if (!first) {
                     MessageBox.Show("RiftKit est déjà ouvert. Regarde dans la zone de notification près de l’horloge.","RiftKit");
                     return 0;

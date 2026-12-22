@@ -64,10 +64,13 @@ namespace RiftKit {
         LastSession lastGame=new LastSession();
         bool NvidiaTab => driver!=null;
         void Scan() {
-            RefreshData();
-            ReadGpu();
-            lastGame=LastSession.Read();
-            Invalidate();
+            if (previewMode) {
+                RefreshData();
+                ReadGpu();
+                lastGame = LastSession.Read();
+                return;
+            }
+            LoadData(true, true, true);
         }
         void NativeTextures() {
             if (GameWindow.Running()) {
@@ -99,44 +102,44 @@ namespace RiftKit {
             Toast("Profil vidéo enregistré. Contrôle-le après relance du jeu.");
         }
         void DiagnosticPanel() {
-            Box(240,158,868,154,16,Panel,Line);
-            Label("Dernier rendu détecté",263,175,465,30,21,White,true);
-            Label(lastGame.When==null ? "Journal non disponible" : "Journal du "+lastGame.When,263,215,435,24,14,Dim);
-            Label(lastGame.Summary,263,250,554,38,23,Lime,true);
-            Button("Relire le journal",869,210,216,46,Scan,false,"history");
-            string[] labels={ "Textures en jeu", "Biais de streaming", "Anisotropie" };
-            string[] values={ lastGame.Quality=="0" ? "Basses  /  0" : lastGame.Quality ?? "—",lastGame.Bias ?? "—",lastGame.Anisotropy ?? "—" };
-            for (int i=0;i<3;i++) {
-                int x=240+i*295;
-                Box(x,329,278,98,14,Panel,Line);
-                Label(labels[i],x+20,341,232,27,15,Dim,true);
-                Label(values[i],x+20,376,237,34,22,i==0?Mint:White,true);
+            Card(256, 148, 860, 140, 22);
+            Txt("Dernier rendu détecté", 280, 164, 560, 28, 18, 700, Ink);
+            Txt(lastGame.When == null ? "Journal non disponible" : "Journal du " + lastGame.When, 280, 192, 560, 20, 13, 500, Grey);
+            Txt(lastGame.Summary, 280, 222, 600, 40, 26, 700, Blue);
+            Secondary("Relire le journal", 900, 196, 196, 44, Scan, "history");
+            string[] labels = { "Textures en jeu", "Biais de streaming", "Anisotropie" };
+            string[] values = { lastGame.Quality == "0" ? "Basses  /  0" : lastGame.Quality ?? "—", lastGame.Bias ?? "—", lastGame.Anisotropy ?? "—" };
+            for (int i = 0; i < 3; i++) {
+                float x = 256 + i * 292;
+                Card(x, 304, 276, 104, 20);
+                Txt(labels[i], x + 20, 322, 236, 20, 13, 500, Grey);
+                Txt(values[i], x + 20, 348, 236, 38, 24, 700, i == 0 && lastGame.Quality == "0" ? Green : Ink);
             }
-            Box(240,445,868,177,16,Panel,Line);
-            Label("Ce que le journal confirme",263,459,709,34,19,White,true);
-            Label(lastGame.Quality=="0" ? "Fortnite a chargé les textures basses. Le biais de streaming ne s’applique pas à tous les sols." :
-                "Textures basses non confirmées : choisis Performance dans Fortnite, puis relance le jeu.",263,504,819,25,15,Dim);
-            Label("Le journal ne prouve pas qu’un biais LOD du pilote est visible. Compare la même scène après relance.",263,534,816,24,15,Dim);
-            Label(driver==null ? "Profil indépendant du constructeur disponible dans Vidéo et FPS." :
-                "Profil NVIDIA lu : LOD "+driver.Bias+"    /    Replay All : "+(driver.Value[5]==8 ? "activé" : "désactivé"),263,577,813,26,15,Blue,true);
-            Hint(639,"Données locales uniquement", "Seuls les indicateurs graphiques sont lus. Aucun envoi du journal ni capture d’écran.");
+            Card(256, 424, 860, 194, 22);
+            Txt("Ce que le journal confirme", 280, 440, 700, 28, 18, 700, Ink);
+            Txt(lastGame.Quality == "0" ? "Fortnite a chargé les textures basses. Le biais de streaming ne s’applique pas à tous les sols." :
+                "Textures basses non confirmées : choisis Performance dans Fortnite, puis relance le jeu.", 280, 478, 812, 22, 13.5f, 500, Grey);
+            Txt("Le journal ne prouve pas qu’un biais LOD du pilote est visible. Compare la même scène après relance.", 280, 504, 812, 22, 13.5f, 500, Grey);
+            Txt(driver == null ? "Profil indépendant du constructeur disponible dans Vidéo et FPS." :
+                "Profil NVIDIA lu : LOD " + driver.Bias + "   ·   Replay All : " + (driver.Value[5] == 8 ? "activé" : "désactivé"), 280, 552, 812, 24, 13.5f, 700, Blue);
+            HintCard(634, "Données locales uniquement", "Seuls les indicateurs graphiques sont lus. Aucun envoi du journal ni capture d’écran.");
         }
         void SharedPanel() {
-            Box(240,158,868,208,16,Panel,Line);
-            Label("Rendu Performance",263,177,624,38,23,White,true);
-            Label("Profil commun aux cartes AMD et NVIDIA",263,220,712,28,16,Mint,true);
-            Label("Textures, effets, ombres et végétation au minimum. La résolution 3D reste inchangée.",263,257,823,27,15,Dim);
-            Button("Vérifier et appliquer",263,304,232,43,NativeTextures,true,"arrow");
-            Box(240,383,868,240,16,Panel,Line);
-            Label("État de la configuration",263,398,668,35,19,White,true);
-            Label("Qualité des textures",263,449,482,27,15,Dim);
-            Label(config?.Value("sg.TextureQuality")=="0" ? "Basse" : "À vérifier",805,449,278,27,15,White,true,2);
-            Label("Mode Performance demandé",263,485,486,26,15,Dim);
-            Label(config?.Value("PreferredFeatureLevel")=="es31" ? "Oui" : "À vérifier en jeu",805,485,278,26,15,White,true,2);
-            Rule(263,532,817);
-            Label("Dernier lancement : "+lastGame.Summary,263,554,580,37,16,Blue,true);
-            Button("Diagnostic",891,552,192,42,() => { Scan(); diagnosticTab=true; },false,"right");
-            Hint(639,"Ce profil ne force pas de biais LOD AMD.","Le réglage Texture Filtering • LOD Bias (DX) de NVIDIA n’est pas transposable à Radeon.");
+            Card(256, 148, 860, 200, 22);
+            Dot(304, 196, 24, Ui.BlueSoft);
+            IconAt("bolt", 292, 184, 24, Blue, 2f);
+            Txt("Rendu Performance", 342, 166, 600, 32, 22, 700, Ink);
+            Txt("Profil commun aux cartes AMD et NVIDIA", 342, 198, 600, 22, 13.5f, 700, Green);
+            Txt("Textures, effets, ombres et végétation au minimum. La résolution 3D reste inchangée.", 280, 236, 812, 22, 13.5f, 500, Grey);
+            Primary("Vérifier et appliquer", 280, 280, 240, 46, NativeTextures, "arrow");
+            Card(256, 364, 860, 254, 22);
+            Txt("État de la configuration", 280, 380, 600, 28, 18, 700, Ink);
+            Row("Qualité des textures", config?.Value("sg.TextureQuality") == "0" ? "Basse" : "À vérifier", 280, 420, 812);
+            Row("Mode Performance demandé", config?.Value("PreferredFeatureLevel") == "es31" ? "Oui" : "À vérifier en jeu", 280, 452, 812);
+            Rule(280, 494, 812);
+            Txt("Dernier lancement : " + lastGame.Summary, 280, 512, 600, 28, 13.5f, 700, Blue);
+            Secondary("Diagnostic", 900, 504, 196, 44, () => { Scan(); diagnosticTab = true; }, "right");
+            HintCard(634, "Ce profil ne force pas de biais LOD AMD.", "Le réglage LOD Bias (DX) de NVIDIA n’est pas transposable à Radeon.");
         }
     }
 }
