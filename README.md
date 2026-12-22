@@ -1,10 +1,10 @@
 # RiftKit · Fortnite sur Windows
 
-Application portable en français pour personnaliser le viseur, ajuster les couleurs et vérifier les réglages graphiques utilisés par Fortnite.
+Application portable en français pour personnaliser le viseur, ajuster les couleurs et vérifier les réglages graphiques utilisés par Fortnite. La V4 adopte une interface claire et minimale, avec des animations fluides.
 
-**[Télécharger RiftKit 3.0.0 pour Windows x64](https://github.com/kokomangokursun-design/RiftKit/releases/latest/download/RiftKit-v3.0.0-windows-x64.zip)** · [Toutes les versions](https://github.com/kokomangokursun-design/RiftKit/releases) · [Guide détaillé](docs/Guide.txt)
+**[Télécharger RiftKit 4.0.0 pour Windows x64](https://github.com/kokomangokursun-design/RiftKit/releases/latest/download/RiftKit-v4.0.0-windows-x64.zip)** · [Toutes les versions](https://github.com/kokomangokursun-design/RiftKit/releases) · [Guide détaillé](docs/Guide.txt)
 
-![Studio de viseurs et comparaison avant/après des couleurs](docs/Apercu.png)
+![Studio de viseurs et comparaison avant/après des couleurs](docs/Apercu-V4.png)
 
 ## Démarrage rapide
 
@@ -27,9 +27,9 @@ Application portable en français pour personnaliser le viseur, ajuster les coul
 
 ## Compatibilité et retour arrière
 
-- **NVIDIA** : vibrance numérique et profil de filtrage Fortnite via NVAPI. Le mode LOD expérimental peut être ignoré par DirectX 12, dégrader l’image ou réduire les FPS. **Restaurer avant V3** revient aux réglages initiaux du pilote.
+- **NVIDIA** : vibrance numérique et profil de filtrage Fortnite via NVAPI. Le mode LOD expérimental peut être ignoré par DirectX 12, dégrader l’image ou réduire les FPS. **Restaurer l’origine** revient aux réglages initiaux du pilote.
 - **AMD** : saturation via ADL2 si l’écran et le pilote la prennent en charge. L’intégration AMD n’a pas été testée sur une carte Radeon physique. Le réglage LOD NVIDIA n’est pas proposé sur Radeon.
-- **Les deux** : la saturation s’applique à l’écran entier pendant que Fortnite a le focus. La valeur précédente est rétablie à la sortie normale. Conserve le dossier `Donnees-V3` pour garder tes réglages et sauvegardes. L’onglet **Sauvegardes** concerne les options vidéo du jeu.
+- **Les deux** : la saturation s’applique à l’écran entier pendant que Fortnite a le focus. La valeur précédente est rétablie à la sortie normale. Conserve le dossier `Donnees-V4` pour garder tes réglages et sauvegardes. L’onglet **Sauvegardes** concerne les options vidéo du jeu.
 
 Aucun gain de performances ou de latence n’est garanti. Application indépendante, non affiliée à Epic Games, AMD ou NVIDIA. Vérifie les règles de ton mode de jeu et de tes tournois.
 
@@ -44,7 +44,7 @@ Avec le SDK .NET 8 ou supérieur installé, depuis la racine du dépôt dans **W
 La commande compile les sources C# dans `src`, lance les contrôles intégrés, puis crée dans `dist` l’application, l’archive portable et les empreintes SHA-256. Le binaire n’est pas signé numériquement. Pour vérifier un téléchargement, compare l’empreinte obtenue avec celle publiée dans la même release :
 
 ```powershell
-Get-FileHash .\RiftKit-v3.0.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\RiftKit-v4.0.0-windows-x64.zip -Algorithm SHA256
 ```
 
 [Historique des changements](CHANGELOG.md) · [Guide et références techniques](docs/Guide.txt)
