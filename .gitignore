@@ -1,0 +1,16 @@
+/dist/
+**/bin/
+**/obj/
+**/Donnees*/
+**/.vs/
+*.exe
+*.pdb
+*.zip
+*.nip
+*.ini
+*.log
+*.xml
+*.user
+.env*
+Thumbs.db
+Desktop.ini
